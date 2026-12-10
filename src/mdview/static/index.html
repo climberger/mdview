@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mdview</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <script>
+    // Set the theme before first paint to avoid a light flash in dark mode.
+    (function () {
+      var t = localStorage.getItem("mdview-theme") || "auto";
+      if (t === "auto") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="sidebar-head">
+        <a class="brand" href="/view/" data-nav>
+          <span class="brand-mark">md</span>
+          <span class="brand-name" id="root-name">mdview</span>
+        </a>
+        <button class="icon-btn" id="new-file-btn" title="New file (n)" hidden></button>
+      </div>
+      <label class="search">
+        <span class="search-icon"></span>
+        <input id="search" type="search" placeholder="Search files and content" autocomplete="off" spellcheck="false">
+        <kbd>/</kbd>
+      </label>
+      <nav id="tree" aria-label="Files"></nav>
+      <div id="search-results" hidden></div>
+    </aside>
+    <div id="sidebar-backdrop"></div>
+
+    <main id="main">
+      <header class="topbar">
+        <button class="icon-btn" id="sidebar-btn" title="Toggle sidebar"></button>
+        <nav id="crumbs" aria-label="Breadcrumb"></nav>
+        <div class="topbar-actions">
+          <span id="status"></span>
+          <button class="btn" id="edit-btn" title="Edit (e)" hidden></button>
+          <button class="icon-btn" id="theme-btn" title="Theme"></button>
+        </div>
+      </header>
+
+      <div id="banner" hidden></div>
+
+      <div id="view">
+        <div class="doc-wrap">
+          <article id="doc" class="markdown-body"></article>
+          <aside id="toc" aria-label="On this page"></aside>
+        </div>
+      </div>
+
+      <section id="editor" hidden>
+        <div class="editor-bar">
+          <div class="tabs" role="tablist">
+            <button data-mode="write" role="tab">Write</button>
+            <button data-mode="preview" role="tab">Preview</button>
+            <button data-mode="split" role="tab">Split</button>
+          </div>
+          <div class="toolbar" id="toolbar"></div>
+          <div class="editor-actions">
+            <button class="btn" id="cancel-btn" title="Close editor (Esc)">Done</button>
+            <button class="btn primary" id="save-btn" title="Save (Ctrl+S)">Save</button>
+          </div>
+        </div>
+        <div class="editor-panes">
+          <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <div class="preview-pane"><article id="preview" class="markdown-body"></article></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/vendor/marked.min.js"></script>
+  <script src="/static/vendor/purify.min.js"></script>
+  <script src="/static/vendor/highlight.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
