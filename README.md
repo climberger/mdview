@@ -78,3 +78,10 @@ uv venv .venv
 uv pip install -p .venv -e .
 .venv/Scripts/mdview --no-browser      # Windows; .venv/bin/mdview elsewhere
 ```
+
+## License
+
+MIT – see [LICENSE](LICENSE). Bundled libraries keep their own licenses:
+[marked](https://github.com/markedjs/marked) (MIT),
+[DOMPurify](https://github.com/cure53/DOMPurify) (Apache-2.0 / MPL-2.0),
+[highlight.js](https://github.com/highlightjs/highlight.js) (BSD-3-Clause).
