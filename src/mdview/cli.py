@@ -9,7 +9,7 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__
-from .server import DEFAULT_IGNORE, MDViewServer, Workspace, is_markdown
+from .server import ALWAYS_IGNORE, DEFAULT_IGNORE, MDViewServer, Workspace, is_markdown
 
 PORT_ATTEMPTS = 20
 
@@ -30,6 +30,9 @@ def parse_args(argv=None):
     p.add_argument("--no-watch", action="store_true", help="disable live reload on file changes")
     p.add_argument("--ignore", default="",
                    help="extra comma-separated directory names to skip (e.g. 'out,tmp')")
+    p.add_argument("--show-hidden", action="store_true",
+                   help="also show directories starting with a dot, e.g. .github or .tmp "
+                        "(.git, .venv and similar stay hidden)")
     p.add_argument("-v", "--verbose", action="store_true", help="log every request")
     p.add_argument("--version", action="version", version=f"mdview {__version__}")
     return p.parse_args(argv)
@@ -64,8 +67,11 @@ def main(argv=None):
     else:
         root, start_path = target.resolve(), ""
 
-    ignore = DEFAULT_IGNORE | {s.strip() for s in args.ignore.split(",") if s.strip()}
-    workspace = Workspace(root, ignore, readonly=args.read_only)
+    ignore = DEFAULT_IGNORE
+    if args.show_hidden:
+        ignore = {d for d in ignore if not d.startswith(".")} | ALWAYS_IGNORE
+    ignore = ignore | {s.strip() for s in args.ignore.split(",") if s.strip()}
+    workspace = Workspace(root, ignore, readonly=args.read_only, show_hidden=args.show_hidden)
     server = bind(args, workspace, start_path)
 
     host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host

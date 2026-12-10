@@ -13,7 +13,8 @@ mdview README.md    # open a specific file
 
 ## Features
 
-- File tree of all Markdown files (recursive; `.git`, `node_modules`, `.venv`, … skipped)
+- File tree of all Markdown files (recursive; dot-directories, `node_modules`, `venv`, … skipped;
+  `--show-hidden` shows dot-directories)
 - GitHub-flavoured Markdown: tables, task lists, code blocks with syntax highlighting,
   front matter, relative links between files, relative images
 - Mermaid diagrams in ```` ```mermaid ```` code blocks (flowcharts, sequence, class,
@@ -51,6 +52,7 @@ Uninstall: `uv tool uninstall mdview`.
 | `-r, --read-only` | Disable editing |
 | `--no-watch` | Disable live reload |
 | `--ignore a,b` | Additional directory names to skip |
+| `--show-hidden` | Also show directories starting with a dot (e.g. `.github`, `.tmp`); `.git`, `.venv`, `.tox`, `.nox`, `.hg`, `.svn` stay hidden |
 | `-v, --verbose` | Log requests |
 
 ## Keyboard shortcuts

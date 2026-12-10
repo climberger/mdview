@@ -22,6 +22,9 @@ DEFAULT_IGNORE = {
     ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".idea",
     "dist", "build", "site-packages", ".tmp", ".workbench",
 }
+# Skipped even with --show-hidden: version-control internals and virtualenvs,
+# whose bundled package READMEs would only clutter the tree.
+ALWAYS_IGNORE = {".git", ".hg", ".svn", ".venv", ".tox", ".nox"}
 
 # Set explicitly: on Windows the registry can map .js to text/plain, which
 # browsers refuse to execute.
@@ -69,9 +72,10 @@ class Forbidden(Exception):
 class Workspace:
     """The served directory: path checks, tree listing, read/write, search."""
 
-    def __init__(self, root: Path, ignore: set[str], readonly: bool):
+    def __init__(self, root: Path, ignore: set[str], readonly: bool, show_hidden: bool = False):
         self.root = root.resolve()
         self.ignore = ignore
+        self.show_hidden = show_hidden
         self.readonly = readonly
 
     def resolve(self, rel: str) -> Path:
@@ -91,7 +95,8 @@ class Workspace:
     def iter_markdown(self):
         for dirpath, dirnames, filenames in os.walk(self.root):
             dirnames[:] = [
-                d for d in dirnames if d not in self.ignore and not d.startswith(".")
+                d for d in dirnames
+                if d not in self.ignore and (self.show_hidden or not d.startswith("."))
             ]
             for name in filenames:
                 if is_markdown(name):
