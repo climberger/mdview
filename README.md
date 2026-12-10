@@ -16,6 +16,8 @@ mdview README.md    # open a specific file
 - File tree of all Markdown files (recursive; `.git`, `node_modules`, `.venv`, … skipped)
 - GitHub-flavoured Markdown: tables, task lists, code blocks with syntax highlighting,
   front matter, relative links between files, relative images
+- Mermaid diagrams in ```` ```mermaid ```` code blocks (flowcharts, sequence, class,
+  state, Gantt, pie, mindmap, …), loaded only when a document contains one
 - Light and dark theme (follows the system, or toggle: auto → light → dark)
 - Table of contents with scroll tracking, heading anchors, copy button on code blocks
 - Search across file names and content (`/` or `Ctrl+K`)
@@ -25,7 +27,7 @@ mdview README.md    # open a specific file
   when the file changed on disk meanwhile
 - Click task-list checkboxes in the rendered view to tick them off
 - Create new files (`n` or the `+` button)
-- Works fully offline: marked, DOMPurify and highlight.js are bundled
+- Works fully offline: marked, DOMPurify, highlight.js and Mermaid are bundled
 
 ## Install
 
@@ -84,4 +86,5 @@ uv pip install -p .venv -e .
 MIT – see [LICENSE](LICENSE). Bundled libraries keep their own licenses:
 [marked](https://github.com/markedjs/marked) (MIT),
 [DOMPurify](https://github.com/cure53/DOMPurify) (Apache-2.0 / MPL-2.0),
-[highlight.js](https://github.com/highlightjs/highlight.js) (BSD-3-Clause).
+[highlight.js](https://github.com/highlightjs/highlight.js) (BSD-3-Clause),
+[Mermaid](https://github.com/mermaid-js/mermaid) (MIT).

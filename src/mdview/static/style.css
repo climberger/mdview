@@ -386,6 +386,26 @@ svg { display: block; }
 .markdown-body details { border: 1px solid var(--border); border-radius: 8px; padding: .6em 1em; }
 .markdown-body summary { cursor: pointer; font-weight: 550; }
 .markdown-body .frontmatter { font-size: .85em; }
+.markdown-body .mermaid-block {
+  display: flex; justify-content: center;
+  margin: 0 0 1.1em;
+  padding: 20px 16px;
+  min-height: 64px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.markdown-body .mermaid-block:empty::before { content: "Rendering diagram…"; color: var(--muted); font-size: .85em; align-self: center; }
+.markdown-body .mermaid-block svg { max-width: 100%; height: auto; }
+.markdown-body .mermaid-block.error { display: block; padding: 0; border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+.markdown-body .mermaid-block.error pre { margin: 0; border: 0; border-radius: 0 0 10px 10px; }
+.markdown-body .mermaid-error {
+  padding: 8px 14px;
+  font-size: .85em; color: var(--danger);
+  border-bottom: 1px solid var(--border);
+  white-space: pre-wrap;
+}
 .markdown-body .flash { animation: flash 1.6s var(--ease); border-radius: 4px; }
 @keyframes flash { 0%, 40% { background: var(--mark); } 100% { background: transparent; } }
 

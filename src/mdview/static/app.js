@@ -132,7 +132,89 @@
       html = `<details class="frontmatter"><summary>Front matter</summary><pre><code class="language-yaml">${esc(fm)}</code></pre></details>` + html;
     }
     container.innerHTML = DOMPurify.sanitize(html, { FORBID_TAGS: ["style", "form"], ADD_ATTR: ["target"] });
-    postprocess(container, filePath, interactive);
+    return postprocess(container, filePath, interactive);
+  }
+
+  // ---------- Mermaid diagrams ----------
+  // The library is ~3.5 MB, so it is loaded only once a document contains a diagram.
+  let mermaidLoading = null;
+  let mermaidTheme = null;
+  let mermaidSeq = 0;
+  const mermaidCache = new Map();  // theme + source -> svg; avoids flicker and scroll jumps on re-render
+  const MERMAID_CACHE_MAX = 50;
+
+  function loadMermaid() {
+    mermaidLoading ||= new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "/static/vendor/mermaid.min.js";
+      s.onload = () => resolve(window.mermaid);
+      s.onerror = () => { mermaidLoading = null; reject(new Error("could not load the Mermaid library")); };
+      document.head.append(s);
+    });
+    return mermaidLoading;
+  }
+
+  const currentMermaidTheme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "default");
+
+  function prepareMermaid(root) {
+    const theme = currentMermaidTheme();
+    root.querySelectorAll("pre > code.language-mermaid").forEach((code) => {
+      const block = document.createElement("div");
+      block.className = "mermaid-block";
+      block.dataset.source = code.textContent;
+      const cached = mermaidCache.get(theme + "\n" + block.dataset.source);
+      if (cached) {
+        block.innerHTML = cached;
+        block.dataset.rendered = theme;
+      }
+      code.parentElement.replaceWith(block);
+    });
+  }
+
+  async function renderMermaid(root) {
+    const theme = currentMermaidTheme();
+    const blocks = [...root.querySelectorAll(".mermaid-block")].filter((b) => b.dataset.rendered !== theme);
+    if (!blocks.length) return;
+    let mermaid;
+    try {
+      mermaid = await loadMermaid();
+    } catch (e) {
+      blocks.forEach((b) => showMermaidError(b, e.message));
+      return;
+    }
+    if (mermaidTheme !== theme) {
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme,
+        fontFamily: getComputedStyle(document.body).fontFamily,
+      });
+      mermaidTheme = theme;
+    }
+    for (const block of blocks) {
+      if (!block.isConnected) continue;  // container was re-rendered meanwhile
+      const id = "mermaid-" + ++mermaidSeq;
+      try {
+        const { svg } = await mermaid.render(id, block.dataset.source);
+        mermaidCache.set(theme + "\n" + block.dataset.source, svg);
+        if (mermaidCache.size > MERMAID_CACHE_MAX) mermaidCache.delete(mermaidCache.keys().next().value);
+        if (!block.isConnected) continue;
+        block.classList.remove("error");
+        block.innerHTML = svg;
+        block.dataset.rendered = theme;
+      } catch (e) {
+        // A failed render leaves its temporary container in <body>.
+        document.getElementById("d" + id)?.remove();
+        document.getElementById(id)?.remove();
+        showMermaidError(block, (e && e.message) || String(e));
+      }
+    }
+  }
+
+  function showMermaidError(block, message) {
+    block.classList.add("error");
+    delete block.dataset.rendered;
+    block.innerHTML = `<div class="mermaid-error">Mermaid error: ${esc(message)}</div><pre><code>${esc(block.dataset.source)}</code></pre>`;
   }
 
   function postprocess(root, filePath, interactive) {
@@ -177,6 +259,8 @@
       if (m.tagName === "IMG") m.loading = "lazy";
     });
 
+    prepareMermaid(root);
+
     root.querySelectorAll("pre > code").forEach((code) => {
       const lang = (/language-([\w+#-]+)/.exec(code.className) || [])[1];
       if (lang && hljs.getLanguage(lang)) hljs.highlightElement(code);
@@ -203,6 +287,8 @@
       if (box.parentElement !== li) li.prepend(box);
       box.disabled = !canToggle;
     });
+
+    return renderMermaid(root);
   }
 
   // ---------- Task checkbox toggling ----------
@@ -448,7 +534,7 @@
 
   function showCurrent({ keepScroll = false }) {
     const scroll = el.view.scrollTop;
-    render(el.doc, state.current.content, state.current.path);
+    const diagramsDone = render(el.doc, state.current.content, state.current.path);
     buildToc();
     updateChrome();
     if (keepScroll) {
@@ -460,6 +546,8 @@
       state.pendingFind = null;
     } else if (location.hash) {
       scrollToHash();
+      // Diagrams above the target change the layout once rendered.
+      diagramsDone.then(scrollToHash);
     } else {
       el.view.scrollTop = 0;
     }
@@ -539,6 +627,8 @@
     const pref = localStorage.getItem("mdview-theme") || "auto";
     const resolved = pref === "auto" ? (darkQuery.matches ? "dark" : "light") : pref;
     document.documentElement.dataset.theme = resolved;
+    renderMermaid(el.doc);
+    if (state.editing) renderMermaid(el.preview);
     el.themeBtn.innerHTML = icon(pref === "auto" ? "auto" : pref === "dark" ? "moon" : "sun", 17);
     el.themeBtn.title = `Theme: ${pref} (click to change)`;
   }
