@@ -27,6 +27,11 @@
     ol: '<path d="M10 6h10M10 12h10M10 18h10M4 4h1v4M4 8h2M4 14.5a1 1 0 0 1 2 0c0 1-2 1.5-2 3.5h2"/>',
     task: '<rect x="3" y="4" width="6" height="6" rx="1"/><path d="M13 7h8M13 17h8"/><rect x="3" y="14" width="6" height="6" rx="1"/><path d="M4.5 17l1 1 2-2"/>',
     table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/>',
+    chevronDown: '<path d="M6 9l6 6 6-6"/>',
+    monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    text: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+    markdown: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15V9l2.5 3L11 9v6M15 9v6M13 13l2 2 2-2"/>',
+    open: '<path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   };
   const icon = (name, size = 16) =>
     `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
@@ -45,6 +50,9 @@
     crumbs: $("#crumbs"),
     status: $("#status"),
     editBtn: $("#edit-btn"),
+    copyPath: $("#copy-path"),
+    copyPathBtn: $("#copy-path-btn"),
+    copyPathMore: $("#copy-path-more"),
     themeBtn: $("#theme-btn"),
     banner: $("#banner"),
     view: $("#view"),
@@ -84,8 +92,14 @@
   const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
   let toastTimer;
-  function toast(msg, isError = false) {
+  function toast(msg, isError = false, detail = "") {
     el.toast.textContent = msg;
+    if (detail) {
+      const d = document.createElement("span");
+      d.className = "toast-detail";
+      d.textContent = detail;
+      el.toast.append(d);
+    }
     el.toast.classList.toggle("error", isError);
     el.toast.classList.add("show");
     clearTimeout(toastTimer);
@@ -455,7 +469,7 @@
       return;
     }
     history.pushState(null, "", u);
-    route();
+    return route();
   }
 
   document.addEventListener("click", (e) => {
@@ -570,12 +584,13 @@
       const sub = parts.slice(0, i + 1).join("/");
       html += `<span class="sep">/</span>`;
       html += i === parts.length - 1 && isFile
-        ? `<span class="current">${esc(part)}</span>`
+        ? `<span class="current" data-path="${esc(path)}">${esc(part)}</span>`
         : `<a href="${esc(viewUrl(sub))}/" data-nav>${esc(part)}</a>`;
     });
     el.crumbs.innerHTML = html;
     document.title = (state.current ? basename(state.current.path) : (state.viewPath || state.info.root)) + " · mdview";
     el.editBtn.hidden = state.info.readonly || !state.current || state.editing;
+    el.copyPath.hidden = !state.current;
     updateStatus();
   }
 
@@ -886,6 +901,190 @@
     }
   });
 
+  // ---------- Popup menu ----------
+  let menu = null;  // { el, toggle, onClose }
+
+  function closeMenu({ refocus = false } = {}) {
+    if (!menu) return;
+    const m = menu;
+    menu = null;
+    m.el.remove();
+    m.onClose?.();
+    if (refocus) m.toggle?.focus();
+  }
+
+  // `at` is an element (the menu opens below it) or a viewport point (context menu).
+  // `toggle` is the button that opened it: pressing it again closes the menu.
+  function openMenu(at, items, { align = "start", toggle = null, onClose = null } = {}) {
+    closeMenu();
+    const m = document.createElement("div");
+    m.className = "menu";
+    m.tabIndex = -1;
+    m.setAttribute("role", "menu");
+    for (const it of items) {
+      if (it === "-") { m.insertAdjacentHTML("beforeend", `<div class="menu-sep" role="separator"></div>`); continue; }
+      const b = document.createElement("button");
+      b.className = "menu-item";
+      b.setAttribute("role", "menuitem");
+      b.innerHTML = `<span class="menu-ico">${icon(it.icon, 15)}</span>
+        <span class="menu-text"><span>${esc(it.label)}</span>${it.detail ? `<span class="menu-detail" title="${esc(it.detail)}">${esc(it.detail)}</span>` : ""}</span>
+        ${it.key ? `<kbd>${esc(it.key)}</kbd>` : ""}`;
+      b.onclick = () => { closeMenu(); it.run(); };
+      m.append(b);
+    }
+    m.addEventListener("keydown", (e) => {
+      const btns = [...m.querySelectorAll(".menu-item")];
+      const i = btns.indexOf(document.activeElement);
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        btns[e.key === "ArrowDown" ? (i + 1) % btns.length : (i <= 0 ? btns.length : i) - 1].focus();
+      } else if (e.key === "Escape" || e.key === "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeMenu({ refocus: true });
+      }
+    });
+    document.body.append(m);
+
+    const isEl = at instanceof Element;
+    const r = isEl ? at.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
+    const gap = isEl ? 6 : 2;
+    const w = m.offsetWidth, h = m.offsetHeight;
+    const x = align === "end" ? r.right - w : r.left;
+    let y = r.bottom + gap;
+    if (y + h > innerHeight - 8) y = Math.max(8, r.top - gap - h);
+    m.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px";
+    m.style.top = y + "px";
+    menu = { el: m, toggle, onClose };
+    m.focus({ preventScroll: true });
+  }
+
+  document.addEventListener("mousedown", (e) => {
+    if (menu && !menu.el.contains(e.target) && !menu.toggle?.contains(e.target)) closeMenu();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu) closeMenu({ refocus: true }); });
+  document.addEventListener("scroll", () => closeMenu(), true);
+  window.addEventListener("resize", () => closeMenu());
+  window.addEventListener("blur", () => closeMenu());
+
+  // ---------- Copy path ----------
+  // Paths use the server's separator so they paste straight into its shell or editor.
+  // The relative path is from the directory mdview was started in.
+  function filePaths(path) {
+    const { sep = "/", rootPath = "", rootRel = null } = state.info;
+    const native = path.split("/").join(sep);
+    const abs = rootPath.endsWith(sep) ? rootPath + native : rootPath + sep + native;
+    const rel = rootRel == null ? abs : rootRel === "." ? native : rootRel + sep + native;
+    return { abs, rel };
+  }
+
+  function markdownLink(path) {
+    let target = filePaths(path).rel;
+    if (state.info.sep === "\\") target = target.replaceAll("\\", "/");
+    if (/[\s()<>]/.test(target)) target = `<${target}>`;
+    return `[${basename(path).replace(MD_RE, "")}](${target})`;
+  }
+
+  async function copyText(text, label) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // The async clipboard API needs a secure context; plain http on a LAN address is not one.
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.cssText = "position:fixed;opacity:0";
+      document.body.append(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      if (!ok) { toast("Could not copy to the clipboard", true); return false; }
+    }
+    toast(label + " copied", false, text);
+    return true;
+  }
+
+  const copyRelative = (path) => copyText(filePaths(path).rel, "Relative path");
+  const copyAbsolute = (path) => copyText(filePaths(path).abs, "Absolute path");
+
+  function copyItems(path) {
+    const isCurrent = path === state.current?.path;
+    const { rel, abs } = filePaths(path);
+    const name = basename(path);
+    const link = markdownLink(path);
+    return [
+      { icon: "link", label: "Copy relative path", detail: rel, key: isCurrent && "y", run: () => copyRelative(path) },
+      { icon: "monitor", label: "Copy absolute path", detail: abs, key: isCurrent && "Shift+Y", run: () => copyAbsolute(path) },
+      "-",
+      { icon: "text", label: "Copy file name", detail: name, run: () => copyText(name, "File name") },
+      { icon: "markdown", label: "Copy as Markdown link", detail: link, run: () => copyText(link, "Markdown link") },
+    ];
+  }
+
+  async function editFile(path) {
+    if (path !== state.current?.path) await navigate(viewUrl(path));
+    if (path === state.current?.path) startEdit();
+  }
+
+  function fileMenuItems(path) {
+    const items = [{ icon: "open", label: "Open", run: () => { closeMobileSidebar(); navigate(viewUrl(path)); } }];
+    if (!state.info.readonly) {
+      items.push({
+        icon: "pencil", label: "Edit", key: path === state.current?.path && "e",
+        run: () => { closeMobileSidebar(); editFile(path); },
+      });
+    }
+    return [...items, "-", ...copyItems(path)];
+  }
+
+  // A context menu opened from the keyboard has no useful pointer position.
+  const menuPoint = (e, target) => (e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : target);
+
+  el.tree.addEventListener("contextmenu", (e) => {
+    const a = e.target.closest("a.tree-item[data-path]");
+    if (!a) return;
+    e.preventDefault();
+    a.classList.add("menu-target");
+    openMenu(menuPoint(e, a), fileMenuItems(a.dataset.path), {
+      onClose: () => a.classList.remove("menu-target"),
+    });
+  });
+
+  el.crumbs.addEventListener("contextmenu", (e) => {
+    const c = e.target.closest(".current[data-path]");
+    if (!c) return;
+    e.preventDefault();
+    openMenu(menuPoint(e, c), copyItems(c.dataset.path));
+  });
+
+  const COPY_LABEL = icon("copy", 15) + "<span>Copy path</span>";
+  el.copyPathBtn.innerHTML = COPY_LABEL;
+  el.copyPathMore.innerHTML = icon("chevronDown", 14);
+  let copiedTimer;
+  el.copyPathBtn.onclick = async () => {
+    if (!state.current || !(await copyRelative(state.current.path))) return;
+    el.copyPathBtn.classList.add("done");
+    el.copyPathBtn.innerHTML = icon("check", 15) + "<span>Copied</span>";
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => {
+      el.copyPathBtn.classList.remove("done");
+      el.copyPathBtn.innerHTML = COPY_LABEL;
+    }, 1200);
+  };
+  el.copyPathMore.onclick = () => {
+    if (menu?.toggle === el.copyPathMore) return closeMenu();
+    if (!state.current) return;
+    el.copyPathMore.classList.add("open");
+    el.copyPathMore.setAttribute("aria-expanded", "true");
+    openMenu(el.copyPath, copyItems(state.current.path), {
+      align: "end",
+      toggle: el.copyPathMore,
+      onClose: () => {
+        el.copyPathMore.classList.remove("open");
+        el.copyPathMore.setAttribute("aria-expanded", "false");
+      },
+    });
+  };
+
   // ---------- New file ----------
   el.newFileBtn.innerHTML = icon("plus", 17);
   el.newFileBtn.onclick = async () => {
@@ -935,6 +1134,9 @@
     } else if (!mod && e.key === "n" && !state.info.readonly) {
       e.preventDefault();
       el.newFileBtn.click();
+    } else if (!mod && e.key.toLowerCase() === "y" && state.current) {
+      e.preventDefault();
+      if (e.shiftKey) copyAbsolute(state.current.path); else copyRelative(state.current.path);
     }
   });
 

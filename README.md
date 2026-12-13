@@ -62,6 +62,7 @@ Uninstall: `uv tool uninstall mdview`.
 | `/`, `Ctrl+K` | Search |
 | `e` | Edit the current file |
 | `n` | New file |
+| `y` / `Shift+Y` | Copy the relative / absolute path of the current file |
 | `Ctrl+S` | Save (in the editor) |
 | `Esc` | Close the editor |
 | `Ctrl+B` / `Ctrl+I` / `Ctrl+E` / `Ctrl+K` | Bold / italic / code / link (in the editor) |

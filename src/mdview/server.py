@@ -313,6 +313,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({
                     "root": ws.root.name or str(ws.root),
                     "rootPath": str(ws.root),
+                    "rootRel": self.server.root_rel,
+                    "sep": os.sep,
                     "readonly": ws.readonly,
                     "version": __version__,
                     "watch": self.server.watcher is not None,
@@ -415,10 +417,16 @@ class MDViewServer(ThreadingHTTPServer):
     allow_reuse_address = False
 
     def __init__(self, addr, workspace: Workspace, start_path: str,
-                 watch: bool, verbose: bool, check_host: bool):
+                 watch: bool, verbose: bool, check_host: bool, launch_dir: Path | None = None):
         super().__init__(addr, Handler)
         self.workspace = workspace
         self.start_path = start_path
+        # The root as seen from where mdview was started, for "Copy relative path".
+        # None when no relative path exists (another drive on Windows).
+        try:
+            self.root_rel = os.path.relpath(workspace.root, launch_dir or Path.cwd())
+        except ValueError:
+            self.root_rel = None
         self.verbose = verbose
         self.check_host = check_host
         self.watcher = Watcher(workspace) if watch else None
