@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mdview"
-version = "0.1.0"
+version = "0.1.1"
 description = "Lightweight local Markdown viewer and editor, served from any directory"
 readme = "README.md"
 requires-python = ">=3.9"
